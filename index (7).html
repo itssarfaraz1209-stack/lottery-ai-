@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Thai Lotto Master - Waiting for Result</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Kanit:wght@300;500;700&display=swap');
+        body { font-family: 'Kanit', sans-serif; }
+        .admin-panel { transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+        .top-bar { background: #1a1a1a; color: #ffffff; font-size: 0.85rem; }
+
+        .ticket-container {
+            background: linear-gradient(135deg, #fff5f5 0%, #ffffff 100%);
+            border: 2px solid #e2e8f0;
+            position: relative;
+            overflow: hidden;
+        }
+        .ticket-header {
+            background: #ff0000;
+            color: white;
+            padding: 10px;
+            text-align: center;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+        .ticket-watermark {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-30deg);
+            font-size: 80px;
+            color: rgba(255, 0, 0, 0.05);
+            font-weight: 900;
+            pointer-events: none;
+            white-space: nowrap;
+        }
+        .ticket-number-display {
+            font-family: 'Courier New', Courier, monospace;
+            letter-spacing: 5px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+        }
+        .imo-btn {
+            background: #2196F3;
+            transition: all 0.3s ease;
+        }
+        .highlight-banner {
+            background: linear-gradient(90deg, #ff0000, #ff8000);
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.01); }
+            100% { transform: scale(1); }
+        }
+        .waiting-animate {
+            animation: blink 1.5s infinite;
+        }
+        @keyframes blink {
+            0% { opacity: 1; }
+            50% { opacity: 0.3; }
+            100% { opacity: 1; }
+        }
+        #numberOptionsMenu {
+            display: none;
+            animation: slideIn 0.3s ease-out;
+        }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Admin password modal */
+        #passwordModal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.65);
+            z-index: 60;
+            align-items: center;
+            justify-content: center;
+        }
+        #passwordModal.active {
+            display: flex;
+        }
+    </style>
+</head>
+<body class="bg-gray-100" id="mainBody">
+
+    <!-- Admin password modal — visitors cannot pass this -->
+    <div id="passwordModal">
+        <div class="bg-white rounded-2xl shadow-2xl p-8 w-80 text-center">
+            <div class="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <svg class="w-8 h-8 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
+                </svg>
+            </div>
+            <h3 class="text-lg font-bold text-gray-800 mb-1">Admin Access Only</h3>
+            <p class="text-xs text-gray-500 mb-5 uppercase tracking-wide">Enter password to open edit panel</p>
+            <input type="password" id="adminPasswordInput" placeholder="••••••••"
+                   class="w-full p-3 border-2 border-gray-200 rounded-xl text-center text-lg tracking-widest mb-3 focus:border-red-400 focus:outline-none"
+                   onkeydown="if(event.key==='Enter') submitPassword()">
+            <p id="passwordError" class="text-red-500 text-xs mb-3 hidden">Incorrect password. Try again.</p>
+            <div class="flex gap-2">
+                <button onclick="closePasswordModal()" class="flex-1 py-2 border-2 border-gray-200 text-gray-500 font-bold rounded-xl text-sm hover:bg-gray-50 transition">Cancel</button>
+                <button onclick="submitPassword()" class="flex-1 py-2 bg-red-600 text-white font-bold rounded-xl text-sm hover:bg-red-700 transition">Login</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin control panel (hidden until authenticated) -->
+    <div id="adminPanel" class="admin-panel fixed right-0 top-0 h-full w-80 bg-white shadow-2xl p-6 z-50 transform translate-x-full overflow-y-auto border-l border-gray-200">
+        <div class="flex justify-between items-center border-b pb-4 mb-4">
+            <h3 class="text-xl font-bold text-gray-800">Admin Panel</h3>
+            <button onclick="toggleAdmin()" class="text-2xl text-gray-400 hover:text-red-600">&times;</button>
+        </div>
+
+        <div class="space-y-6">
+            <!-- Ticket edit -->
+            <div class="bg-gray-50 p-4 rounded-xl border border-gray-200 shadow-sm">
+                <h4 class="text-sm font-bold text-red-600 mb-3 uppercase">Update Official Ticket</h4>
+                <label class="text-[10px] font-bold text-gray-400 uppercase">Ticket Date</label>
+                <input type="text" id="editTicketDate" value="16/03/2026" class="w-full p-2 border rounded-lg mb-3 text-sm">
+                <label class="text-[10px] font-bold text-gray-400 uppercase">Winning Number</label>
+                <input type="text" id="editTicketNum" placeholder="Enter number to show" class="w-full p-2 border rounded-lg mb-3 text-sm">
+            </div>
+
+            <!-- Result numbers edit -->
+            <div class="bg-gray-50 p-4 rounded-xl border border-gray-200 shadow-sm">
+                <h4 class="text-sm font-bold text-blue-600 mb-3 uppercase">Result Numbers</h4>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="text-[10px] font-bold text-gray-400 uppercase">3-Top</label>
+                        <input type="text" id="edit3Top" placeholder="---" class="w-full p-2 border rounded-lg text-sm">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-gray-400 uppercase">2-Bottom</label>
+                        <input type="text" id="edit2Bottom" placeholder="--" class="w-full p-2 border rounded-lg text-sm">
+                    </div>
+                </div>
+            </div>
+
+            <!-- IMO number edit -->
+            <div class="bg-gray-50 p-4 rounded-xl border border-gray-200 shadow-sm">
+                <h4 class="text-sm font-bold text-green-600 mb-3 uppercase tracking-tighter">Support Settings</h4>
+                <label class="text-[10px] font-bold text-gray-400 uppercase">IMO Number / Link</label>
+                <input type="text" id="editImoLink" value="+880123456789" class="w-full p-2 border rounded-lg text-sm">
+            </div>
+
+            <!-- Game options edit -->
+            <div class="bg-gray-50 p-4 rounded-xl border border-gray-200 shadow-sm">
+                <h4 class="text-sm font-bold text-purple-600 mb-3 uppercase">Game Options</h4>
+                <label class="text-[10px] font-bold text-gray-400 uppercase">Option 1 Label</label>
+                <input type="text" id="editGame1" value="3Up Direct One Set" class="w-full p-2 border rounded-lg mb-2 text-sm">
+                <label class="text-[10px] font-bold text-gray-400 uppercase">Option 2 Label</label>
+                <input type="text" id="editGame2" value="3Up Ramball" class="w-full p-2 border rounded-lg mb-2 text-sm">
+                <label class="text-[10px] font-bold text-gray-400 uppercase">Option 3 Label</label>
+                <input type="text" id="editGame3" value="Down Direct One Set" class="w-full p-2 border rounded-lg text-sm">
+            </div>
+
+            <button onclick="updateAllData()" class="w-full bg-red-600 text-white font-bold py-3 rounded-xl shadow-lg hover:bg-red-700 transition uppercase text-sm">Save & Update Everything</button>
+        </div>
+    </div>
+
+    <!-- Floating edit button — triggers password check -->
+    <button onclick="checkAdminPassword()" class="fixed bottom-5 right-5 bg-black text-white p-4 rounded-full shadow-2xl z-40 hover:bg-red-600 transition-all duration-300">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+    </button>
+
+    <!-- Top Bar -->
+    <div class="top-bar py-2 px-4 border-b border-gray-800">
+        <div class="container mx-auto flex justify-between items-center text-[10px] md:text-xs">
+            <div id="liveDateTime" class="font-mono text-yellow-400 uppercase">Loading...</div>
+            <div class="font-bold text-white uppercase tracking-widest italic">Live Result Waiting</div>
+        </div>
+    </div>
+
+    <!-- Navigation -->
+    <nav class="bg-red-600 p-4 text-white shadow-lg">
+        <div class="container mx-auto flex justify-between items-center">
+            <h1 class="text-xl font-black uppercase italic">Thai Lotto Master</h1>
+            <div class="flex space-x-4 text-[10px] font-bold">
+                <span class="bg-white text-red-600 px-2 py-1 rounded animate-pulse">LIVE DRAWING</span>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Highlight Banner -->
+    <div class="highlight-banner text-white py-2 text-center px-4 font-bold shadow-md text-[10px] md:text-sm uppercase tracking-tighter">
+        ⭐ Waiting for Official Winning Numbers - Draw Date <span id="displayBannerDate">16/03/2026</span> ⭐
+    </div>
+
+    <main class="container mx-auto px-4 py-10">
+
+        <!-- Official Ticket section -->
+        <section class="max-w-xl mx-auto mb-10">
+            <div class="text-center mb-6">
+                <h2 class="text-2xl font-black text-gray-800 uppercase italic">Official Ticket - March 2026</h2>
+                <div class="w-20 h-1 bg-red-600 mx-auto mt-2"></div>
+            </div>
+
+            <div class="ticket-container rounded-lg shadow-2xl border-2 border-dashed border-red-200">
+                <div class="ticket-header">The Government Lottery Office</div>
+                <div class="ticket-watermark">THAILAND</div>
+
+                <div class="p-6">
+                    <div class="flex justify-between items-start mb-8">
+                        <div>
+                            <p class="text-[10px] font-bold text-gray-400 uppercase">Draw Date</p>
+                            <p id="displayTicketDate" class="text-xl font-black text-red-600">16/03/2026</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-[10px] font-bold text-gray-400 uppercase">Ticket ID</p>
+                            <p class="text-xs font-mono text-gray-800 tracking-tighter font-bold italic">WAITING...</p>
+                        </div>
+                    </div>
+
+                    <div class="text-center py-6 border-y-2 border-gray-100 my-4 bg-white/50">
+                        <p class="text-xs font-bold text-gray-500 mb-2 uppercase tracking-widest">Winning Number</p>
+                        <h3 id="displayTicketNum" class="ticket-number-display text-4xl md:text-5xl font-black text-red-600 waiting-animate uppercase">WAITING...</h3>
+                    </div>
+
+                    <div class="flex justify-around mt-6 px-4">
+                        <div class="text-center">
+                            <p class="text-[9px] font-bold text-gray-400 uppercase">3-Top</p>
+                            <p id="display3Top" class="text-lg font-black text-gray-300 uppercase">Wait</p>
+                        </div>
+                        <div class="text-center">
+                            <p class="text-[9px] font-bold text-gray-400 uppercase">2-Bottom</p>
+                            <p id="display2Bottom" class="text-lg font-black text-gray-300 uppercase">Wait</p>
+                        </div>
+                        <div class="text-center">
+                            <p class="text-[9px] font-bold text-gray-400 uppercase">Status</p>
+                            <p class="text-lg font-black text-yellow-500 uppercase italic">PENDING</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-gray-50 p-3 border-t text-center">
+                    <p class="text-[8px] text-gray-400 font-bold uppercase tracking-widest italic">Result will be updated shortly after live draw</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Registration Info & IMO Support -->
+        <section class="max-w-sm mx-auto mb-16 space-y-4">
+            <div class="text-center bg-red-50 p-4 rounded-xl border border-red-100 shadow-sm">
+                <p class="text-sm font-bold text-red-600 leading-tight uppercase tracking-tight">
+                    After registering on this website, your name will appear on the winner list within 30 days! 100% Guaranteed.
+                </p>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl shadow-xl border border-gray-100 text-center">
+                <h4 class="text-[10px] font-bold text-gray-500 mb-4 uppercase tracking-widest">Get VIP Membership</h4>
+                <a id="displayImoBtn" href="imo://+880123456789" class="imo-btn inline-flex items-center justify-center space-x-3 px-8 py-3 rounded-full text-white font-bold shadow-lg w-full transition active:scale-95 mb-4">
+                    <div class="w-8 h-8 bg-white rounded-full flex items-center justify-center">
+                        <span class="text-blue-500 font-black text-[10px]">imo</span>
+                    </div>
+                    <span class="text-sm">Send Message (IMO)</span>
+                </a>
+
+                <!-- Get Number Option Button -->
+                <button onclick="toggleNumberOptions()" class="w-full bg-gray-800 text-yellow-400 font-bold py-3 rounded-xl shadow-md hover:bg-black transition flex items-center justify-center space-x-2 text-sm uppercase">
+                    <span>Get Number Option</span>
+                    <svg id="arrowIcon" class="w-4 h-4 transform transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                </button>
+
+                <!-- Options Menu -->
+                <div id="numberOptionsMenu" class="mt-3 space-y-2">
+                    <button id="gameBtn1" class="w-full py-3 bg-red-50 text-red-700 font-bold rounded-lg border border-red-200 hover:bg-red-100 transition text-xs uppercase">3Up Direct One Set</button>
+                    <button id="gameBtn2" class="w-full py-3 bg-blue-50 text-blue-700 font-bold rounded-lg border border-blue-200 hover:bg-blue-100 transition text-xs uppercase">3Up Ramball</button>
+                    <button id="gameBtn3" class="w-full py-3 bg-green-50 text-green-700 font-bold rounded-lg border border-green-200 hover:bg-green-100 transition text-xs uppercase">Down Direct One Set</button>
+                </div>
+
+                <p class="text-[9px] text-gray-400 mt-4 italic font-bold">Contact us directly on IMO to get your membership</p>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <section class="bg-gray-900 text-gray-400 py-10 px-6 border-t-4 border-red-600 text-center">
+        <div class="container mx-auto">
+            <h4 class="text-white font-bold mb-4 uppercase text-xs tracking-widest italic">Government Information</h4>
+            <div class="grid grid-cols-2 md:grid-cols-3 gap-6 text-[9px] uppercase tracking-tighter">
+                <div>
+                    <p class="text-gray-500">Government</p>
+                    <p class="text-white font-bold">Thailand Official</p>
+                </div>
+                <div>
+                    <p class="text-gray-500">Executive</p>
+                    <p class="text-yellow-400 font-bold">Lt. Col. Nhun Sansanakom</p>
+                </div>
+                <div class="col-span-2 md:col-span-1">
+                    <p class="text-gray-500">Department</p>
+                    <p class="text-white font-bold">Ministry of Finance</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <footer class="bg-black py-4 text-center">
+        <p class="text-gray-600 text-[9px] tracking-widest uppercase">© 2026 March Edition THAI LOTTO MASTER</p>
+    </footer>
+
+    <!-- Countdown timer -->
+    <div style="background: linear-gradient(135deg, #ff416c, #ff4b2b); color: white; padding: 15px; text-align: center; font-family: sans-serif; border-radius: 8px; margin: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.2);">
+        <h3 style="margin: 0 0 10px 0; font-size: 18px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px;">🔥 Time Left Until Next Official Draw 🔥</h3>
+        <div id="countdown-timer" style="font-size: 24px; font-weight: bold; letter-spacing: 2px;">00h : 00m : 00s</div>
+        <p style="margin: 5px 0 0 0; font-size: 13px; opacity: 0.9; font-weight: bold;">Contact us on IMO now to get your 100% guaranteed VIP membership number.</p>
+    </div>
+
+    <!-- Winner notification toast -->
+    <div id="winner-alert" style="display: none; position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: rgba(0, 0, 0, 0.9); color: #fff; padding: 12px 25px; border-radius: 50px; font-family: sans-serif; font-size: 14px; box-shadow: 0 5px 20px rgba(0,0,0,0.5); z-index: 9999; border: 2px solid #00ffcc; text-align: center; width: 90%; max-width: 400px;">
+        <span style="color: #00ffcc; font-weight: bold;">🎉 Congratulations!</span> <span id="winner-text"></span>
+    </div>
+
+    <script>
+        const ADMIN_PASSWORD = "admin2026";
+        let isAdminAuthenticated = false;
+
+        const STORAGE_KEY = "thaiLottoAdminData";
+
+        function saveToStorage(data) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        }
+
+        function loadFromStorage() {
+            try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; } catch(e) { return {}; }
+        }
+
+        function applyData(d) {
+            if (d.ticketDate) {
+                document.getElementById('displayTicketDate').innerText = d.ticketDate;
+                document.getElementById('displayBannerDate').innerText = d.ticketDate;
+                document.getElementById('editTicketDate').value = d.ticketDate;
+            }
+            const displayNum = document.getElementById('displayTicketNum');
+            if (d.ticketNum && d.ticketNum.trim() !== "") {
+                displayNum.innerText = d.ticketNum;
+                displayNum.classList.remove('waiting-animate');
+                displayNum.style.letterSpacing = "15px";
+                document.getElementById('editTicketNum').value = d.ticketNum;
+            }
+            if (d.top3) { document.getElementById('display3Top').innerText = d.top3; document.getElementById('edit3Top').value = d.top3; }
+            if (d.bottom2) { document.getElementById('display2Bottom').innerText = d.bottom2; document.getElementById('edit2Bottom').value = d.bottom2; }
+            if (d.imoVal) {
+                const imoBtn = document.getElementById('displayImoBtn');
+                imoBtn.href = d.imoVal.startsWith('http') || d.imoVal.startsWith('imo://') ? d.imoVal : `imo://${d.imoVal}`;
+                document.getElementById('editImoLink').value = d.imoVal;
+            }
+            if (d.game1) { document.getElementById('gameBtn1').innerText = d.game1; document.getElementById('editGame1').value = d.game1; }
+            if (d.game2) { document.getElementById('gameBtn2').innerText = d.game2; document.getElementById('editGame2').value = d.game2; }
+            if (d.game3) { document.getElementById('gameBtn3').innerText = d.game3; document.getElementById('editGame3').value = d.game3; }
+        }
+
+        // Load saved data on page load
+        applyData(loadFromStorage());
+
+        function checkAdminPassword() {
+            if (isAdminAuthenticated) {
+                toggleAdmin();
+            } else {
+                document.getElementById('passwordModal').classList.add('active');
+                document.getElementById('adminPasswordInput').value = '';
+                document.getElementById('passwordError').classList.add('hidden');
+                setTimeout(() => document.getElementById('adminPasswordInput').focus(), 100);
+            }
+        }
+
+        function closePasswordModal() {
+            document.getElementById('passwordModal').classList.remove('active');
+        }
+
+        function submitPassword() {
+            const input = document.getElementById('adminPasswordInput').value;
+            if (input === ADMIN_PASSWORD) {
+                isAdminAuthenticated = true;
+                closePasswordModal();
+                toggleAdmin();
+            } else {
+                document.getElementById('passwordError').classList.remove('hidden');
+                document.getElementById('adminPasswordInput').value = '';
+                document.getElementById('adminPasswordInput').focus();
+            }
+        }
+
+        function updateClock() {
+            const now = new Date();
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            document.getElementById('liveDateTime').innerHTML = `${now.toLocaleDateString('en-US', options)} | ${now.toLocaleTimeString('en-US')}`;
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        function toggleAdmin() {
+            document.getElementById('adminPanel').classList.toggle('translate-x-full');
+        }
+
+        function toggleNumberOptions() {
+            const menu = document.getElementById('numberOptionsMenu');
+            const arrow = document.getElementById('arrowIcon');
+            if (menu.style.display === "block") {
+                menu.style.display = "none";
+                arrow.style.transform = "rotate(0deg)";
+            } else {
+                menu.style.display = "block";
+                arrow.style.transform = "rotate(180deg)";
+            }
+        }
+
+        function updateAllData() {
+            const ticketDate = document.getElementById('editTicketDate').value;
+            const ticketNum = document.getElementById('editTicketNum').value;
+            const top3 = document.getElementById('edit3Top').value;
+            const bottom2 = document.getElementById('edit2Bottom').value;
+            const imoVal = document.getElementById('editImoLink').value;
+            const game1 = document.getElementById('editGame1').value;
+            const game2 = document.getElementById('editGame2').value;
+            const game3 = document.getElementById('editGame3').value;
+
+            document.getElementById('displayTicketDate').innerText = ticketDate;
+            document.getElementById('displayBannerDate').innerText = ticketDate;
+
+            const displayNum = document.getElementById('displayTicketNum');
+            if (ticketNum.trim() !== "") {
+                displayNum.innerText = ticketNum;
+                displayNum.classList.remove('waiting-animate');
+                displayNum.style.letterSpacing = "15px";
+            } else {
+                displayNum.innerText = "WAITING...";
+                displayNum.classList.add('waiting-animate');
+                displayNum.style.letterSpacing = "5px";
+            }
+
+            document.getElementById('display3Top').innerText = top3 || "WAIT";
+            document.getElementById('display2Bottom').innerText = bottom2 || "WAIT";
+
+            const imoBtn = document.getElementById('displayImoBtn');
+            imoBtn.href = imoVal.startsWith('http') || imoVal.startsWith('imo://') ? imoVal : `imo://${imoVal}`;
+
+            if (game1.trim()) document.getElementById('gameBtn1').innerText = game1;
+            if (game2.trim()) document.getElementById('gameBtn2').innerText = game2;
+            if (game3.trim()) document.getElementById('gameBtn3').innerText = game3;
+
+            saveToStorage({ ticketDate, ticketNum, top3, bottom2, imoVal, game1, game2, game3 });
+
+            toggleAdmin();
+        }
+
+        function startCountdown() {
+            let countDownDate = new Date().getTime() + (4 * 60 * 60 * 1000);
+            let x = setInterval(function () {
+                let now = new Date().getTime();
+                let distance = countDownDate - now;
+                let hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                let minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+                let seconds = Math.floor((distance % (1000 * 60)) / 1000);
+                document.getElementById("countdown-timer").innerHTML = hours + "h : " + minutes + "m : " + seconds + "s ";
+                if (distance < 0) {
+                    clearInterval(x);
+                    document.getElementById("countdown-timer").innerHTML = "Draw is live! Contact us now";
+                }
+            }, 1000);
+        }
+        startCountdown();
+
+        const districts = ["Saudi Arabia", "Malaysia", "Dubai", "Oman", "Kuwait", "Qatar", "Singapore", "Bahrain", "Lebanon"];
+        const alertElement = document.getElementById("winner-alert");
+        const textElement = document.getElementById("winner-text");
+
+        function showWinnerAlert() {
+            let randomDistrict = districts[Math.floor(Math.random() * districts.length)];
+            let randomNum = Math.floor(1000 + Math.random() * 9000);
+            textElement.innerHTML = `A visitor from ${randomDistrict} with IMO no. ***${randomNum} just received a 3-Top confirmed paper!`;
+            alertElement.style.display = "block";
+            setTimeout(function () {
+                alertElement.style.display = "none";
+            }, 5000);
+        }
+
+        setTimeout(function () {
+            showWinnerAlert();
+            setInterval(showWinnerAlert, 12000);
+        }, 4000);
+    </script>
+
+</body>
+</html>
